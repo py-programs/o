@@ -1,0 +1,54 @@
+name: Python Source Validator
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Validate Python files
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import ast
+          import sys
+
+          ignored = {".git", ".venv", "venv", "__pycache__"}
+          files = [
+              path for path in Path(".").rglob("*.py")
+              if not any(part in ignored for part in path.parts)
+          ]
+
+          if not files:
+              print("No Python files found.")
+              sys.exit(1)
+
+          failed = False
+
+          for path in files:
+              try:
+                  source = path.read_text(encoding="utf-8")
+                  ast.parse(source, filename=str(path))
+                  print(f"VALID: {path}")
+              except (SyntaxError, UnicodeDecodeError) as error:
+                  print(f"INVALID: {path}: {error}")
+                  failed = True
+
+          if failed:
+              sys.exit(1)
+
+          print(f"Validated {len(files)} Python file(s).")
+          PY
