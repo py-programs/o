@@ -1,0 +1,46 @@
+
+name: Python Source Validator
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Validate Python files
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import ast
+
+          files = list(Path(".").rglob("*.py"))
+
+          if not files:
+              raise SystemExit("No Python files found")
+
+          for file in files:
+              source = file.read_text(encoding="utf-8")
+
+              if "<html" in source.lower() or "<!doctype html" in source.lower():
+                  raise SystemExit(f"ERROR: HTML detected in {file}")
+
+              try:
+                  ast.parse(source)
+                  print(f"SUCCESS: {file}")
+              except SyntaxError as error:
+                  raise SystemExit(f"INVALID PYTHON: {file}: {error}")
+
+          print("All Python files validated!")
+          PY
